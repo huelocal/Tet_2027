@@ -554,6 +554,107 @@ const defaultData = {
   trip: []
 };
 
+// ===== ĐỒNG BỘ MẬT KHẨU TÙY CHỈNH LÊN FIREBASE =====
+const PASSWORDS_STORAGE_KEY = 'congdoan_tet_2027_passwords';
+const customPasswordMap = {};
+
+function loadLocalPasswords() {
+  try {
+    return JSON.parse(localStorage.getItem(PASSWORDS_STORAGE_KEY)) || {};
+  } catch {
+    return {};
+  }
+}
+
+function saveLocalPasswords(map) {
+  localStorage.setItem(PASSWORDS_STORAGE_KEY, JSON.stringify(map));
+}
+
+function syncPasswordsToMap(rawObj) {
+  Object.keys(customPasswordMap).forEach(k => delete customPasswordMap[k]);
+  if (!rawObj || typeof rawObj !== 'object') return;
+  Object.entries(rawObj).forEach(([rawKey, pw]) => {
+    const cleanKey = String(rawKey || '').trim().toUpperCase();
+    if (cleanKey && typeof pw === 'string' && pw.trim()) {
+      customPasswordMap[cleanKey] = pw.trim();
+    }
+  });
+}
+
+// Khởi tạo cache mật khẩu
+syncPasswordsToMap(loadLocalPasswords());
+
+function subscribePasswords() {
+  if (!rtdb) return;
+  rtdb.ref('passwords').on('value', snap => {
+    const val = snap.val() || {};
+    syncPasswordsToMap(val);
+    saveLocalPasswords(customPasswordMap);
+  });
+}
+
+if (rtdb) {
+  subscribePasswords();
+}
+
+function getEffectivePassword(account) {
+  if (!account) return '';
+  const key = String(account.username || '').trim().toUpperCase();
+  return customPasswordMap[key] || account.password;
+}
+
+async function changeAccountPasswordFB(username, currentPassword, newPassword) {
+  const u = String(username || '').trim().toUpperCase();
+  const cur = String(currentPassword || '').trim();
+  const next = String(newPassword || '').trim();
+
+  const found = ACCOUNTS.find(acc => acc.username.toUpperCase() === u);
+  if (!found) {
+    return { ok: false, message: 'Không tìm thấy mã định danh đơn vị.' };
+  }
+
+  // Đảm bảo kiểm tra dữ liệu mới nhất trên Firebase nếu có kết nối
+  if (rtdb) {
+    try {
+      const snap = await rtdb.ref(`passwords/${u}`).once('value');
+      const remotePw = snap.val();
+      if (typeof remotePw === 'string' && remotePw.trim()) {
+        customPasswordMap[u] = remotePw.trim();
+      }
+    } catch (err) {
+      console.warn('Không đọc được mật khẩu từ Firebase:', err);
+    }
+  }
+
+  const activePass = getEffectivePassword(found);
+  if (cur !== activePass) {
+    return { ok: false, message: 'Mật khẩu hiện tại không đúng.' };
+  }
+
+  if (next.length < 6) {
+    return { ok: false, message: 'Mật khẩu mới phải có ít nhất 6 ký tự.' };
+  }
+
+  if (rtdb) {
+    await rtdb.ref(`passwords/${u}`).set(next);
+  }
+  customPasswordMap[u] = next;
+  saveLocalPasswords(customPasswordMap);
+
+  const sessionRaw = sessionStorage.getItem(SESSION_KEY);
+  if (sessionRaw) {
+    try {
+      const sess = JSON.parse(sessionRaw);
+      if (String(sess.username || '').toUpperCase() === u) {
+        sess.password = next;
+        sessionStorage.setItem(SESSION_KEY, JSON.stringify(sess));
+      }
+    } catch {}
+  }
+
+  return { ok: true, message: 'Đổi mật khẩu thành công và đã đồng bộ lên hệ thống.' };
+}
+
 function escapeHtml(str) {
   return String(str ?? '')
     .replace(/&/g, '&amp;')
@@ -565,10 +666,13 @@ function escapeHtml(str) {
 function authenticateUser(username, password) {
   const u = (username || '').trim().toUpperCase();
   const p = (password || '').trim();
-  const found = ACCOUNTS.find(acc => acc.username.toUpperCase() === u && acc.password === p);
+  const found = ACCOUNTS.find(acc => acc.username.toUpperCase() === u);
   if (!found) return null;
-  sessionStorage.setItem(SESSION_KEY, JSON.stringify(found));
-  return found;
+  if (getEffectivePassword(found) !== p) return null;
+
+  const userSession = { ...found, password: p };
+  sessionStorage.setItem(SESSION_KEY, JSON.stringify(userSession));
+  return userSession;
 }
 
 function requireAuth(expectedRole) {
