@@ -32,24 +32,17 @@ if (HAS_FIREBASE_CONFIG) {
   }
 }
 
-const HUE_WARDS = [
-  'Phú Hội', 'Vĩnh Ninh', 'Phú Nhuận', 'Thuận Hòa', 'Tây Lộc',
-  'Phú Hậu', 'Đúc', 'Thủy Biều', 'Hương Sơ', 'An Cựu',
-  'An Đông', 'An Tây', 'Trường An', 'Phước Vĩnh', 'Vỹ Dạ',
-  'Hương Long', 'Kim Long', 'Thủy Xuân', 'Hương An', 'Thủy Dương',
-  'Thủy Phương', 'Phú Bài', 'Hương Thủy', 'Hương Trà', 'Tứ Hạ'
+const HUE_UNITS = [
+  { username: 'CD_THUANHOA_01', fullName: 'Cán bộ Công đoàn Phường Thuận Hoá', unit: 'Công đoàn Phường Thuận Hoá' },
+  { username: 'CD_PHUXUAN_02',  fullName: 'Cán bộ Công đoàn Phường Phú Xuân',  unit: 'Công đoàn Phường Phú Xuân' },
+  { username: 'CD_ANCUU_03',    fullName: 'Cán bộ Công đoàn Phường An Cựu',    unit: 'Công đoàn Phường An Cựu' },
+  { username: 'CD_VYDA_04',     fullName: 'Cán bộ Công đoàn Phường Vỹ Dạ',     unit: 'Công đoàn Phường Vỹ Dạ' },
+  { username: 'CD_HUONGTRA_05', fullName: 'Cán bộ Công đoàn Phường Hương Trà', unit: 'Công đoàn Phường Hương Trà' },
+  { username: 'TCT_SO1_06',     fullName: 'Cán bộ Tổ công tác Số 1',           unit: 'Tổ công tác Số 1' },
+  { username: 'TCT_SO2_07',     fullName: 'Cán bộ Tổ công tác Số 2',           unit: 'Tổ công tác Số 2' },
+  { username: 'TCT_SO3_08',     fullName: 'Cán bộ Tổ công tác Số 3',           unit: 'Tổ công tác Số 3' },
+  { username: 'TCT_SO4_09',     fullName: 'Cán bộ Tổ công tác Số 4',           unit: 'Tổ công tác Số 4' }
 ];
-
-function makeWardCode(wardName, index) {
-  const slug = wardName
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/g, 'd')
-    .replace(/Đ/g, 'D')
-    .replace(/[^a-zA-Z0-9]/g, '')
-    .toUpperCase();
-  return `P_${slug || 'WARD'}_${String(index + 1).padStart(2, '0')}`;
-}
 
 function toAsciiSlug(str) {
   return String(str || '')
@@ -62,12 +55,12 @@ function toAsciiSlug(str) {
 }
 
 const ACCOUNTS = [
-  ...HUE_WARDS.map((ward, idx) => ({
-    username: makeWardCode(ward, idx),
+  ...HUE_UNITS.map(u => ({
+    username: u.username,
     password: '123456',
     role: 'cdcs',
-    fullName: `Cán bộ Phường ${ward}`,
-    unit: `Phường ${ward} - TP. Huế`
+    fullName: u.fullName,
+    unit: u.unit
   })),
   {
     username: 'HUE_TP01',
@@ -81,13 +74,8 @@ const ACCOUNTS = [
 const ALL_UNITS = ACCOUNTS.filter(a => a.role === 'cdcs').map(a => a.unit);
 
 const defaultData = {
-  gift: [
-    { id: '1', name: 'Nguyễn Văn An', dob: '1990-05-12', cccd: '048090001234', unit: 'Phường Phú Hội - TP. Huế', note: 'Khó khăn đột xuất', bank: '1023456789 - VCB' },
-    { id: '2', name: 'Trần Thị Bình', dob: '1988-11-20', cccd: '048188005678', unit: 'Phường An Cựu - TP. Huế', note: 'Thu nhập thấp', bank: '9988776655 - BIDV' }
-  ],
-  trip: [
-    { id: '101', name: 'Nguyễn Văn An', dob: '1990-05-12', cccd: '048090001234', unit: 'Phường Vỹ Dạ - TP. Huế', phone: '0905111222', relative: '1 vợ', route: 'Huế - Nghệ An', pickup: 'Bến xe phía Bắc Huế', time: '2027-02-02 06:00' }
-  ]
+  gift: [],
+  trip: []
 };
 
 function escapeHtml(str) {
